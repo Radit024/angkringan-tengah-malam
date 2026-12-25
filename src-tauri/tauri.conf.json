@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Angkringan Tengah Malam",
+  "version": "0.1.0",
+  "identifier": "id.angkringan.tengahmalam",
+  "build": {
+    "beforeDevCommand": "npm run dev:web",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build:web",
+    "frontendDist": "../web/game/dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Angkringan Tengah Malam", "width": 1280, "height": 720, "minWidth": 960, "minHeight": 540 }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

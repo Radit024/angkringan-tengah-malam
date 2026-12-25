@@ -1,0 +1,16 @@
+/target
+/node_modules
+/web/game/dist
+/src-tauri/gen
+
+# Hasil web/graybox/bake.mjs dan people.mjs, bisa dibuat ulang
+/web/graybox/baked
+# Paket dan lembar catatan penguji, tidak untuk dibagikan
+/uji-pemain
+# Salinan versi lama, hanya disimpan di komputer ini
+/arsip
+# Foto acuan milik sendiri atau pihak lain
+/acuan-foto
+# Alat bantu setempat
+/.claude
+*.log

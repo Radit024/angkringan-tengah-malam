@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/bots", "crates/protocol", "crates/sim", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Simulasi ribuan malam terlalu lambat tanpa optimasi.
+[profile.dev.package.sim]
+opt-level = 2
+
+[profile.dev.package.bots]
+opt-level = 2
+
+[profile.dev.package.protocol]
+opt-level = 2

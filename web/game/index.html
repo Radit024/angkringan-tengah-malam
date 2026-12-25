@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Angkringan Tengah Malam</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body data-screen="start">
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <!-- Garis tinta yang sedikit goyah, dipakai gambar di Buku Utang. -->
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <filter id="tinta" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" />
+        <feDisplacementMap in="SourceGraphic" scale="3" />
+      </filter>
+    </svg>
+
+    <header id="hud" hidden>
+      <dl class="stats">
+        <div><dt>Uang</dt><dd id="money"></dd></div>
+        <div><dt>Nyali</dt><dd id="nerve"></dd></div>
+        <div><dt>Reputasi</dt><dd id="reputation"></dd></div>
+      </dl>
+      <div class="patience">
+        <p><span><span id="stage"></span> <span id="customer"></span></span> <span id="clock"></span></p>
+        <progress id="patience" class="unseen" aria-label="Sisa kesabaran pembeli"></progress>
+        <div id="incense" aria-hidden="true"><span></span></div>
+      </div>
+      <div class="menu">
+        <button type="button" id="mute" aria-keyshortcuts="m"></button>
+        <button type="button" id="open-book" aria-keyshortcuts="b"></button>
+      </div>
+    </header>
+
+    <main>
+      <section id="start" aria-labelledby="title">
+        <!-- Judulnya dicat di tembok warung (menu.js). Teks ini untuk pembaca layar dan layar sempit. -->
+        <h1 id="title">Angkringan Tengah Malam</h1>
+        <!-- Menu menempel pada benda di warung. Isi dan letaknya diatur main.ts. -->
+        <div id="props"></div>
+        <form id="start-form">
+          <p id="home-note" role="status"></p>
+          <p id="start-error" class="error" role="alert"></p>
+          <div class="open">
+            <button type="submit" id="open-stall" class="primary" disabled>Menyiapkan warung...</button>
+            <button type="button" id="pick-seed" aria-haspopup="dialog">Pilih malam</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="night" hidden aria-label="Pembeli">
+        <!-- Jalan pintas untuk mouse. Semuanya juga ada sebagai tombol di panel bawah. -->
+        <div id="markers" aria-hidden="true"></div>
+        <div id="findings-panel" hidden>
+          <h2>Hasil pemeriksaan</h2>
+          <ul id="findings"></ul>
+        </div>
+        <div id="actions">
+          <p id="status" role="status"></p>
+          <div class="group">
+            <h2>Periksa</h2>
+            <div id="checks"></div>
+          </div>
+          <div class="group">
+            <h2>Putuskan</h2>
+            <div id="decisions">
+              <button type="button" id="serve"></button>
+              <button type="button" id="refuse"></button>
+            </div>
+          </div>
+          <div class="group">
+            <h2>Usir dengan</h2>
+            <div id="tools"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="result" class="page" hidden>
+        <h2 id="result-title" tabindex="-1"></h2>
+        <p id="result-summary"></p>
+        <dl id="result-stats"></dl>
+        <h3>Catatan malam ini</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">No.</th>
+                <th scope="col">Pembeli</th>
+                <th scope="col">Keputusan</th>
+                <th scope="col">Petunjuk ditemukan</th>
+                <th scope="col">Akibat</th>
+                <th scope="col">Penilaian</th>
+              </tr>
+            </thead>
+            <tbody id="result-rows"></tbody>
+          </table>
+        </div>
+        <p>Seed malam ini: <strong id="result-seed"></strong></p>
+        <div class="field">
+          <button type="button" id="new-night" class="primary">Main malam lain</button>
+          <button type="button" id="replay">Ulangi seed ini</button>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="seed-box" class="page" aria-labelledby="seed-title">
+      <h2 id="seed-title">Pilih malam</h2>
+      <p>Seed yang sama selalu memanggil pembeli yang sama. Cocok untuk mengulang malam atau menantang teman.</p>
+      <form id="seed-form">
+        <label for="seed">Seed malam</label>
+        <div class="field">
+          <input id="seed" inputmode="numeric" autocomplete="off" aria-describedby="seed-error" />
+          <button type="submit" class="primary">Buka malam ini</button>
+          <button type="button" id="close-seed">Batal</button>
+        </div>
+        <p id="seed-error" class="error" role="alert"></p>
+      </form>
+    </dialog>
+
+    <dialog id="intro" class="page" aria-labelledby="intro-title">
+      <h2 id="intro-title"></h2>
+      <p id="intro-text"></p>
+      <h3>Yang dikabarkan berkeliaran</h3>
+      <ul id="intro-ghosts"></ul>
+      <button type="button" id="start-night" class="primary">Tunggu pembeli</button>
+    </dialog>
+
+    <dialog id="help" class="page" aria-labelledby="help-title">
+      <h2 id="help-title">Cara bermain</h2>
+      <p>
+        Delapan pembeli datang tiap malam. Sebagian mungkin bukan manusia. Periksa mereka, lalu
+        layani, tolak, atau usir.
+      </p>
+      <ul class="rules">
+        <li>Klik titik terang di warung untuk memeriksa, atau pakai tombol angka di keyboard.</li>
+        <li>Tempat, cuaca, dan tiga hantu yang mungkin datang berganti tiap malam.</li>
+        <li>Satu pemeriksaan memakan 10 detik. Kesabaran pembeli hanya 55 detik.</li>
+        <li>Satu keanehan bisa saja kebetulan. Dua yang cocok dengan Buku Utang adalah hantu.</li>
+        <li>Layani manusia. Hantu diusir dengan alat yang tertulis di Buku Utang.</li>
+        <li>Mengusir dengan alat yang salah merusak alat itu.</li>
+      </ul>
+      <h3>Tombol keyboard</h3>
+      <dl class="keys">
+        <div><dt>1 sampai 7</dt><dd>Memeriksa</dd></div>
+        <div><dt>L</dt><dd>Layani</dd></div>
+        <div><dt>T</dt><dd>Tolak</dd></div>
+        <div><dt>B</dt><dd>Buku Utang</dd></div>
+        <div><dt>M</dt><dd>Suara nyala atau mati</dd></div>
+      </dl>
+      <button type="button" id="close-help" class="primary">Tutup</button>
+    </dialog>
+
+    <dialog id="book" class="page" aria-labelledby="book-title">
+      <div class="book-head">
+        <h2 id="book-title">Buku Utang</h2>
+        <p id="book-clock"></p>
+      </div>
+      <div role="tablist" aria-label="Halaman buku">
+        <button type="button" role="tab" id="tab-ghosts" aria-controls="page-ghosts" aria-selected="true">Yang mungkin datang</button>
+        <button type="button" role="tab" id="tab-journal" aria-controls="page-journal" aria-selected="false" tabindex="-1">Jurnal pembeli</button>
+      </div>
+      <div id="page-ghosts" role="tabpanel" aria-labelledby="tab-ghosts">
+        <p class="cross-hint">Coret yang menurut Anda tidak cocok. Coretan dihapus saat pembeli berganti.</p>
+        <div class="guide"></div>
+      </div>
+      <div id="page-journal" role="tabpanel" aria-labelledby="tab-journal" tabindex="0" hidden>
+        <p id="journal-empty">Belum ada pembeli yang selesai.</p>
+        <ol id="journal"></ol>
+      </div>
+      <button type="button" id="close-book" class="primary">Tutup buku</button>
+    </dialog>
+
+    <dialog id="outcome" class="page" aria-labelledby="outcome-title">
+      <span id="outcome-portrait" hidden></span>
+      <h2 id="outcome-title"></h2>
+      <span id="stamp" aria-hidden="true"></span>
+      <p id="outcome-verdict"></p>
+      <div id="outcome-body"></div>
+      <button type="button" id="next" class="primary"></button>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+[package]
+name = "angkringan"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+protocol = { version = "0.1.0", path = "../crates/protocol" }
+sim = { version = "0.1.0", path = "../crates/sim" }
+tauri = { version = "2", features = [] }

@@ -1,0 +1,104 @@
+# Petunjuk ditulis sebagai hasil pengamatan, bukan kesimpulan.
+# human_reason baru boleh tampil di jurnal setelah keputusan dibuat.
+
+[[checks]]
+id = "shadow"
+method = "Amati"
+label = "Bayangan"
+clear_text = "Bayangannya mengikuti tubuhnya."
+
+[[checks]]
+id = "reflection"
+method = "Amati"
+label = "Pantulan"
+clear_text = "Pantulannya di gelas tampak sama."
+
+[[checks]]
+id = "steps"
+method = "Amati"
+label = "Langkah"
+clear_text = "Langkahnya terdengar dan meninggalkan jejak."
+
+[[checks]]
+id = "smell"
+method = "Hirup"
+label = "Bau"
+clear_text = "Tidak ada bau yang aneh."
+
+[[checks]]
+id = "voice"
+method = "Tanya"
+label = "Suara"
+clear_text = "Suaranya terdengar sedekat orangnya."
+
+[[checks]]
+id = "story"
+method = "Tanya"
+label = "Cerita"
+clear_text = "Ceritanya runtut."
+
+[[checks]]
+id = "salt"
+method = "Beri cicip"
+label = "Garam"
+clear_text = "Ia memakan makanan bergaram itu."
+
+[[checks]]
+id = "money"
+method = "Minta bayar"
+label = "Uang"
+clear_text = "Uangnya tidak bercampur apa pun."
+
+[[clues]]
+id = "T1"
+check = "shadow"
+observation = "Bayangannya tidak cocok dengan tubuhnya."
+human_reason = "Ia membawa barang besar."
+
+[[clues]]
+id = "T2"
+check = "reflection"
+observation = "Pantulannya di gelas tampak berbeda."
+human_reason = "Gelasnya buram."
+
+[[clues]]
+id = "T3"
+check = "smell"
+observation = "Tercium bau melati."
+human_reason = "Ia baru pulang dari hajatan."
+
+[[clues]]
+id = "T4"
+check = "smell"
+observation = "Tercium bau tanah basah."
+human_reason = "Ia petani yang kehujanan."
+
+[[clues]]
+id = "T5"
+check = "voice"
+observation = "Suaranya terdengar jauh, padahal ia dekat."
+human_reason = "Ia sedang serak."
+
+[[clues]]
+id = "T6"
+check = "money"
+observation = "Ada daun di antara uangnya."
+human_reason = "Daun itu terselip di uangnya."
+
+[[clues]]
+id = "T7"
+check = "salt"
+observation = "Ia menolak makanan bergaram."
+human_reason = "Ia punya darah tinggi."
+
+[[clues]]
+id = "T8"
+check = "story"
+observation = "Ceritanya bertentangan."
+human_reason = "Ia malu, jadi berbohong."
+
+[[clues]]
+id = "T9"
+check = "steps"
+observation = "Langkahnya tanpa suara atau jejak."
+human_reason = "Ia memakai sandal karet tipis."

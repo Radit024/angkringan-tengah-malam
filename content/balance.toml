@@ -1,0 +1,53 @@
+# Angka Tahap 0. Semuanya nilai awal untuk diuji.
+
+[night]
+humans = 6
+ghosts = 2
+humans_with_clue = 3
+# Semua hantu yang ada di game. Tiap malam hanya satu baris ghost_sets yang berkeliaran.
+active_ghosts = ["kuntilanak", "pocong", "genderuwo", "tuyul", "si_kembar"]
+# Genderuwo + Tuyul + Si Kembar sengaja tidak ada: lima pemeriksaan tidak selalu cukup untuk membedakannya.
+# Tes di crates/bots memastikan setiap baris selalu bisa ditebak dengan benar.
+ghost_sets = [
+  ["kuntilanak", "pocong", "genderuwo"],
+  ["kuntilanak", "pocong", "tuyul"],
+  ["kuntilanak", "pocong", "si_kembar"],
+  ["kuntilanak", "genderuwo", "tuyul"],
+  ["kuntilanak", "genderuwo", "si_kembar"],
+  ["kuntilanak", "tuyul", "si_kembar"],
+  ["pocong", "genderuwo", "tuyul"],
+  ["pocong", "genderuwo", "si_kembar"],
+  ["pocong", "tuyul", "si_kembar"],
+]
+# Yang tampil hanya yang berguna untuk hantu malam itu.
+available_checks = ["shadow", "reflection", "steps", "smell", "voice", "story", "salt", "money"]
+patience_seconds = 55
+check_seconds = 10
+# Pembeli berjalan ke bangku. Kesabarannya belum berkurang.
+arrival_seconds = 4
+
+[start]
+money = 20000
+nerve = 100
+reputation = 50
+
+[effects]
+serve_human_reputation = 2
+refuse_human_reputation = -4
+expel_human_reputation = -10
+serve_ghost_nerve = -30
+wrong_tool_nerve = -20
+right_tool_money = 5000
+
+# Bayaran memakai baris terakhir yang min_reputation-nya sudah tercapai.
+[[pay]]
+min_reputation = 0
+money = 8000
+
+[[pay]]
+min_reputation = 30
+money = 10000
+
+[[pay]]
+min_reputation = 71
+money = 12000

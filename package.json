@@ -1,0 +1,22 @@
+{
+  "name": "angkringan-tengah-malam",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:web": "vite web/game",
+    "build": "tauri build",
+    "build:web": "tsc -p web/game && vite build web/game"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "three": "^0.188.0"
+  }
+}

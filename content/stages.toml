@@ -1,0 +1,28 @@
+# Tempat dan cuaca tiap malam. Diundi dari seed, terpisah dari hantunya,
+# supaya stage tidak pernah membocorkan siapa yang datang.
+# Wujudnya di web/game/src/warung/stages.js. Setiap id wajib punya wujud di sana.
+
+[[stages]]
+id = "jalan"
+name = "Jalan Sepi"
+intro = "Kabut tipis. Jalan sudah kosong sejak tadi."
+
+[[stages]]
+id = "hujan"
+name = "Malam Hujan"
+intro = "Hujan belum reda. Orang berteduh ke warung."
+
+[[stages]]
+id = "kabut"
+name = "Kabut Tebal"
+intro = "Kabut turun. Pembeli baru terlihat setelah dekat."
+
+[[stages]]
+id = "makam"
+name = "Dekat Makam"
+intro = "Warung pindah ke seberang makam desa."
+
+[[stages]]
+id = "bambu"
+name = "Kebun Bambu"
+intro = "Angin kencang. Bambu di seberang berderit."
