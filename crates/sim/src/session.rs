@@ -2,6 +2,7 @@
 
 use crate::content::{Content, Ghost, Stage};
 use crate::night::{Customer, Nature, Night};
+use crate::rng::Rng;
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +14,8 @@ pub enum Action {
     Inspect {
         check: String,
     },
+    /// Menyalakan lagi petromaks yang dipadamkan angin.
+    Relight,
     Serve,
     Refuse,
     Expel {
@@ -29,6 +32,10 @@ pub enum Phase {
     /// Pemeriksaan berjalan. Kesabaran berkurang.
     Inspecting {
         check: String,
+        remaining_ms: u32,
+    },
+    /// Petromaks sedang dinyalakan. Kesabaran berkurang.
+    Relighting {
         remaining_ms: u32,
     },
     /// Hasil pemeriksaan terakhir tampil. Waktu berhenti.
@@ -103,6 +110,8 @@ pub enum ActionError {
     NotEnoughTime,
     UnknownTool(String),
     BrokenTool(String),
+    TooDark(String),
+    LampIsLit,
 }
 
 impl fmt::Display for ActionError {
@@ -114,6 +123,8 @@ impl fmt::Display for ActionError {
             Self::NotEnoughTime => write!(f, "sisa kesabaran tidak cukup untuk pemeriksaan ini"),
             Self::UnknownTool(id) => write!(f, "alat \"{id}\" tidak dibawa"),
             Self::BrokenTool(id) => write!(f, "alat \"{id}\" sudah rusak"),
+            Self::TooDark(id) => write!(f, "terlalu gelap untuk pemeriksaan \"{id}\""),
+            Self::LampIsLit => write!(f, "petromaks masih menyala"),
         }
     }
 }
@@ -129,6 +140,9 @@ pub struct Session {
     phase: Phase,
     patience_ms: u32,
     findings: Vec<Finding>,
+    /// Sisa kesabaran saat angin memadamkan petromaks, untuk tiap pembeli.
+    gusts: Vec<Option<u32>>,
+    relit: bool,
     stats: Stats,
     broken_tools: Vec<String>,
     journal: Vec<JournalEntry>,
@@ -138,8 +152,11 @@ impl Session {
     pub fn new(content: Content, seed: u64) -> Self {
         let content = content.tonight(seed);
         let start = &content.balance.start;
-        Self {
-            night: Night::generate(&content, seed),
+        let night = Night::generate(&content, seed);
+        let mut session = Self {
+            gusts: gusts(&content, seed, night.customers.len()),
+            relit: false,
+            night,
             current: 0,
             phase: Phase::Waiting,
             patience_ms: content.balance.night.patience_seconds * 1000,
@@ -152,7 +169,9 @@ impl Session {
             broken_tools: Vec::new(),
             journal: Vec::new(),
             content,
-        }
+        };
+        session.glimpse();
+        session
     }
 
     pub fn content(&self) -> &Content {
@@ -182,6 +201,27 @@ impl Session {
 
     pub fn patience_ms(&self) -> u32 {
         self.patience_ms
+    }
+
+    /// Petromaks padam karena angin dan belum dinyalakan lagi.
+    pub fn lamp_out(&self) -> bool {
+        !self.relit && self.gusts[self.current].is_some_and(|at| self.patience_ms <= at)
+    }
+
+    /// Petromaks sudah dinyalakan lagi, jadi angin tidak akan memadamkannya untuk pembeli ini.
+    pub fn relit(&self) -> bool {
+        self.relit
+    }
+
+    /// Lama menyalakan petromaks. Kosong jika malam ini tidak berangin.
+    pub fn relight_ms(&self) -> Option<u32> {
+        let gusts = self.content.effects.gusts.as_ref();
+        gusts.map(|g| g.relight_seconds * 1000)
+    }
+
+    /// Banyaknya pemeriksaan yang dilakukan pemain, tanpa yang terbaca dari kabut.
+    pub fn checks_done(&self) -> usize {
+        self.findings.len() - usize::from(self.content.glimpse().is_some())
     }
 
     /// Hasil pemeriksaan pada pembeli saat ini.
@@ -219,6 +259,7 @@ impl Session {
                 Ok(())
             }
             Action::Inspect { check } => self.inspect(check),
+            Action::Relight => self.relight(),
             Action::Serve => self.decide(Decision::Serve),
             Action::Refuse => self.decide(Decision::Refuse),
             Action::Expel { tool } => {
@@ -265,6 +306,17 @@ impl Session {
                     self.phase = Phase::ShowingFinding;
                 }
             }
+            Phase::Relighting { remaining_ms } => {
+                let spent = ms.min(*remaining_ms);
+                *remaining_ms -= spent;
+                self.patience_ms -= spent;
+                if *remaining_ms == 0 {
+                    self.relit = true;
+                    self.phase = Phase::Waiting;
+                    // Jam tidak berhenti setelah lampu menyala, jadi sisa waktunya tetap dihitung.
+                    self.tick(ms - spent);
+                }
+            }
             Phase::ShowingFinding | Phase::ShowingOutcome | Phase::Finished(_) => {}
         }
     }
@@ -278,7 +330,10 @@ impl Session {
         if self.findings.iter().any(|f| f.check == check) {
             return Err(ActionError::AlreadyChecked(check.into()));
         }
-        let remaining_ms = rules.check_seconds * 1000;
+        if self.lamp_out() && self.content.needs_light(check) {
+            return Err(ActionError::TooDark(check.into()));
+        }
+        let remaining_ms = self.content.check_ms(check);
         if remaining_ms > self.patience_ms {
             return Err(ActionError::NotEnoughTime);
         }
@@ -287,6 +342,25 @@ impl Session {
             remaining_ms,
         };
         Ok(())
+    }
+
+    fn relight(&mut self) -> Result<(), ActionError> {
+        self.require_choice()?;
+        let Some(remaining_ms) = self.relight_ms().filter(|_| self.lamp_out()) else {
+            return Err(ActionError::LampIsLit);
+        };
+        if remaining_ms > self.patience_ms {
+            return Err(ActionError::NotEnoughTime);
+        }
+        self.phase = Phase::Relighting { remaining_ms };
+        Ok(())
+    }
+
+    /// Satu petunjuk yang sudah terbaca saat pembeli mendekat.
+    fn glimpse(&mut self) {
+        if let Some(check) = self.content.glimpse().map(String::from) {
+            self.findings.push(self.look(check));
+        }
     }
 
     fn look(&self, check: String) -> Finding {
@@ -385,7 +459,7 @@ impl Session {
             nature: customer.nature.clone(),
             decision,
             clues,
-            checks_done: self.findings.len() as u32,
+            checks_done: self.checks_done() as u32,
             change: Stats {
                 money: after.money - before.money,
                 nerve: after.nerve - before.nerve,
@@ -413,6 +487,8 @@ impl Session {
             Phase::ShowingOutcome => {
                 self.current += 1;
                 self.findings.clear();
+                self.relit = false;
+                self.glimpse();
                 self.patience_ms = self.content.balance.night.patience_seconds * 1000;
                 self.phase = Phase::Waiting;
             }
@@ -420,4 +496,20 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// Kapan angin datang untuk tiap pembeli. Alirannya terpisah, jadi angin tidak membocorkan siapa pun.
+fn gusts(content: &Content, seed: u64, customers: usize) -> Vec<Option<u32>> {
+    let mut times = vec![None; customers];
+    let Some(rules) = &content.effects.gusts else {
+        return times;
+    };
+    let mut rng = Rng::stream(seed, "gusts");
+    let [from, to] = rules.after_seconds.map(|s| s * 1000);
+    for time in times.iter_mut().take(rules.customers as usize) {
+        let after = from + rng.index((to - from + 1) as usize) as u32;
+        *time = Some(content.balance.night.patience_seconds * 1000 - after);
+    }
+    rng.shuffle(&mut times);
+    times
 }

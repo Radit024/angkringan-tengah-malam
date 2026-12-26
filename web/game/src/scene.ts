@@ -63,6 +63,10 @@ export async function createScene(canvas: HTMLCanvasElement, emit: (name: string
     },
     react: (kind: Reaction) => stall.react(kind),
     stage: (id: string) => stall.stage(id),
+    /** Petromaks padam karena angin, atau menyala lagi. */
+    blow: (out: boolean) => stall.blow(out),
+    /** Sosok samar pembeli berikutnya di dalam kabut. Bentuknya sama untuk semua orang. */
+    queue: (waiting: boolean) => stall.queue(waiting),
     home: (on: boolean) => stall.home(on),
     switchLamp: () => stall.switchLamp(),
     boil: () => stall.boil(),
@@ -75,7 +79,7 @@ export async function createScene(canvas: HTMLCanvasElement, emit: (name: string
     cover: (width: number) => stall.cover(width),
     point: (x: number, y: number) => stall.point(x, y),
     /** Letak benda untuk pemeriksaan ini di layar, atau null jika tidak ada bendanya. */
-    place: (check: string) => (check in SPOTS ? stall.place(check as keyof typeof SPOTS) : null),
+    place: (check: string) => (check === 'lamp' ? stall.placeName(check) : check in SPOTS ? stall.place(check as keyof typeof SPOTS) : null),
   };
 }
 

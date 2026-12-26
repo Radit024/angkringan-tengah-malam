@@ -31,6 +31,8 @@ function make(tag: string, text = '', children: Node[] = []): HTMLElement {
 function openIntro(s: Snapshot) {
   get('intro-title').textContent = s.stage.name;
   get('intro-text').textContent = s.stage.intro;
+  get('intro-rule').textContent = s.stage.rule;
+  get('book-rule').textContent = `${s.stage.name}: ${s.stage.rule}`;
   get('intro-ghosts').replaceChildren(...s.rumors.map((name) => make('li', '', [drawing(SKETCHES[name] ?? '', 'portrait'), make('span', name)])));
   scene?.stage(s.stage.id);
   sound.place(s.stage.id);
@@ -87,6 +89,8 @@ function showScreen(screen: Screen) {
   scene?.home(screen === 'start');
   if (screen === 'start') renderHome(HINT, true);
   if (screen === 'start') notebook?.limit(null);
+  get('book-rule').hidden = screen === 'start';
+  if (screen !== 'night') scene?.blow(false);
   point(null);
   coverScene();
 }
@@ -147,11 +151,16 @@ function fillButton(button: HTMLElement, icon: string, text: string, key = '') {
   if (key) button.dataset.key = key;
 }
 
+const inspect = (check: string) => () => void perform({ kind: 'inspect', check });
+const relight = () => void perform({ kind: 'relight' });
+
 /** Titik di warung untuk mouse. Letaknya sama untuk semua pembeli, jadi tidak membocorkan apa pun. */
 const markers = new Map<string, HTMLButtonElement>();
 function syncMarkers(s: Snapshot) {
   const holder = get('markers');
-  for (const check of s.checks) {
+  const items = s.checks.map(({ id, label, enabled }) => ({ id, label, enabled, run: inspect(id) }));
+  if (s.lamp) items.push({ id: 'lamp', label: 'Nyalakan', enabled: s.lamp.enabled, run: relight });
+  for (const check of items) {
     let marker = markers.get(check.id);
     if (!marker) {
       if (!scene?.place(check.id)) continue;
@@ -160,7 +169,7 @@ function syncMarkers(s: Snapshot) {
       marker.tabIndex = -1;
       marker.dataset.check = check.id;
       marker.append(drawing(ICONS[check.id] ?? '', 'icon'), make('span', check.label, []));
-      marker.addEventListener('click', () => void perform({ kind: 'inspect', check: check.id }));
+      marker.addEventListener('click', check.run);
       marker.addEventListener('pointerenter', () => sound.play('hover'));
       markers.set(check.id, marker);
       holder.append(marker);
@@ -168,7 +177,7 @@ function syncMarkers(s: Snapshot) {
     marker.hidden = !check.enabled;
   }
   // Pemeriksaan yang tidak berguna malam ini tidak punya titik.
-  for (const [id, marker] of markers) if (!s.checks.some((check) => check.id === id)) marker.hidden = true;
+  for (const [id, marker] of markers) if (!items.some((item) => item.id === id)) marker.hidden = true;
 }
 
 /** Menyorot pasangan titik dan tombolnya, supaya hubungan keduanya terlihat. */
@@ -329,7 +338,8 @@ function syncButtons(container: HTMLElement, items: { id: string; text: string; 
 function renderStatus(s: Snapshot) {
   let text = 'Periksa pembeli, atau langsung putuskan.';
   if (s.phase.kind === 'arriving') {
-    text = 'Pembeli datang.';
+    const seen = s.findings.at(-1);
+    text = seen ? `Pembeli datang. Dari kabut sudah terbaca: ${seen.text}` : 'Pembeli datang.';
   } else if (s.phase.kind === 'showingOutcome') {
     const entry = s.journal.at(-1);
     if (entry) text = `${decision(s, entry)}.`;
@@ -337,8 +347,12 @@ function renderStatus(s: Snapshot) {
     const check = s.phase.check;
     const label = s.checks.find((c) => c.id === check)?.label.toLowerCase();
     text = `Memeriksa ${label}...`;
+  } else if (s.phase.kind === 'relighting') {
+    text = 'Menyalakan petromaks...';
   } else if (s.phase.kind === 'showingFinding') {
     text = `${s.findings.at(-1)?.text} Waktu berhenti sampai Anda bertindak.`;
+  } else if (s.lamp?.out) {
+    text = 'Angin memadamkan petromaks. Nyalakan lagi, atau periksa yang tidak butuh cahaya.';
   } else if (s.patienceMs <= ALMOST_LEAVING_MS) {
     text = 'Pembeli hampir pergi.';
   } else if (markers.size && innerWidth > 760) {
@@ -363,22 +377,32 @@ function renderNight(s: Snapshot) {
   setText(get('book-clock'), choosing && s.phase.kind === 'showingFinding' ? 'Waktu berhenti' : `Sabar ${seconds(s.patienceMs)}`);
 
   const phase = s.phase;
-  syncButtons(
-    get('checks'),
-    s.checks.map((check, i) => {
+  const checks: Parameters<typeof syncButtons>[1] = s.checks.map((check, i) => {
       const running = phase.kind === 'inspecting' && phase.check === check.id;
       const done = s.findings.find((f) => f.check === check.id);
       return {
         id: check.id,
         text: check.label,
-        note: done ? (done.clue ? 'janggal' : 'biasa') : seconds(running ? phase.remainingMs : s.checkTotalMs),
+        note: done ? (done.clue ? 'janggal' : 'biasa') : seconds(running ? phase.remainingMs : check.durationMs),
         key: String(i + 1),
-        progress: running ? 1 - phase.remainingMs / s.checkTotalMs : undefined,
+        progress: running ? 1 - phase.remainingMs / check.durationMs : undefined,
         enabled: check.enabled,
-        run: () => void perform({ kind: 'inspect', check: check.id }),
+        run: inspect(check.id),
       };
-    }),
-  );
+    });
+  if (s.lamp) {
+    const running = phase.kind === 'relighting';
+    checks.push({
+      id: 'lamp',
+      text: 'Petromaks',
+      note: running ? seconds(phase.remainingMs) : s.lamp.out ? seconds(s.lamp.relightMs) : 'menyala',
+      key: 'P',
+      progress: running ? 1 - phase.remainingMs / s.lamp.relightMs : undefined,
+      enabled: s.lamp.enabled,
+      run: relight,
+    });
+  }
+  syncButtons(get('checks'), checks);
   syncButtons(
     get('tools'),
     s.tools.map((tool) => ({
@@ -442,7 +466,7 @@ function react(s: Snapshot) {
 
 /** Detak jantung menemani detik-detik terakhir kesabaran pembeli. */
 function heartbeat(s: Snapshot) {
-  const counting = s.phase.kind === 'waiting' || s.phase.kind === 'inspecting';
+  const counting = s.phase.kind === 'waiting' || s.phase.kind === 'inspecting' || s.phase.kind === 'relighting';
   if (!counting || s.patienceMs > ALMOST_LEAVING_MS) {
     beatAt = Infinity;
     return;
@@ -565,7 +589,12 @@ function render(s: Snapshot) {
   if (customerChanged || opened) sound.setSpeaker(voiceOf(s.seed, s.customerNumber));
   scene?.showCustomer(s.seed, intro.open ? null : s.customerNumber);
   const looking = s.phase.kind === 'inspecting' ? s.phase.check : s.phase.kind === 'showingFinding' ? (s.findings.at(-1)?.check ?? null) : null;
-  scene?.showFindings(looking, s.findings);
+  // Petunjuk yang terbaca dari kabut baru terlihat di warung setelah pembelinya duduk.
+  scene?.showFindings(looking, s.phase.kind === 'arriving' ? [] : s.findings);
+  if (opened || customerChanged) scene?.queue(s.stage.id === 'kabut' && s.customerNumber < s.customerCount);
+  const dark = s.lamp?.out ?? false, lampChanged = dark !== (before?.lamp?.out ?? false);
+  if (opened || lampChanged) scene?.blow(dark);
+  if (lampChanged && !customerChanged) sound.play(dark ? 'gust' : 'lampOn');
   if (phaseChanged) sound.hush(s.phase.kind === 'arriving');
   heartbeat(s);
   renderNight(s);
@@ -577,7 +606,7 @@ function render(s: Snapshot) {
     if (outcome.open) outcome.close();
     // Tombol yang baru ditekan bisa menjadi nonaktif, jadi fokus dipindah ke pilihan berikutnya.
     const lostFocus = !hadFocus || (document.activeElement as HTMLButtonElement | null)?.disabled;
-    if (!book.open && !intro.open && (opened || customerChanged || (phaseChanged && lostFocus))) {
+    if (!book.open && !intro.open && (opened || customerChanged || ((phaseChanged || lampChanged) && lostFocus))) {
       document.querySelector<HTMLButtonElement>('#checks button:enabled, #serve:enabled')?.focus();
     }
   }
@@ -585,7 +614,7 @@ function render(s: Snapshot) {
 
 let polling = false;
 async function tick() {
-  const running = view?.phase.kind === 'arriving' || view?.phase.kind === 'waiting' || view?.phase.kind === 'inspecting';
+  const running = ['arriving', 'waiting', 'inspecting', 'relighting'].includes(view?.phase.kind ?? '');
   if (polling || !running || intro.open) return;
   polling = true;
   const error = await request(poll);

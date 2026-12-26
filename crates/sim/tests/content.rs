@@ -237,6 +237,33 @@ fn rejects_bad_stages_and_ghost_sets() {
         "name = \"\"",
         "stage \"kabut\": name kosong",
     );
+    for (from, to, message) in [
+        ("rule = \"Hujan", "rule = \"\" # \"", "rule kosong"),
+        (
+            "voice = 15",
+            "suara = 15",
+            "pemeriksaan \"suara\" yang tidak ada",
+        ),
+        (
+            "voice = 15",
+            "voice = 99",
+            "check_seconds harus 1 sampai 55",
+        ),
+        (
+            "humans = 5",
+            "humans = 2",
+            "humans kurang dari humans_with_clue",
+        ),
+        ("customers = 4", "customers = 9", "melebihi jumlah pembeli"),
+        ("[8, 30]", "[8, 54]", "angin harus datang sebelum"),
+        (
+            "patience_seconds = 50",
+            "patience_seconds = 10",
+            "tidak cukup untuk 2",
+        ),
+    ] {
+        rejects("stages", from, to, message);
+    }
     rejects(
         "balance",
         "[\"kuntilanak\", \"pocong\", \"genderuwo\"]",

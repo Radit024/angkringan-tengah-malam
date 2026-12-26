@@ -151,7 +151,7 @@ fn totals<'a>(hypotheses: &[&'a Hypothesis]) -> BTreeMap<Option<&'a String>, f64
 /// Mencari pemeriksaan berikutnya dengan menelusuri semua kemungkinan hasil.
 #[derive(Default)]
 pub struct Planner {
-    known: HashMap<(String, usize), Option<String>>,
+    known: HashMap<(String, usize, u32), Option<String>>,
 }
 
 impl Planner {
@@ -161,15 +161,19 @@ impl Planner {
         content: &Content,
         belief: &Belief,
         left: usize,
+        time_ms: u32,
     ) -> Option<String> {
-        debug_assert!(left <= content.balance.night.available_checks.len());
-        let key = (belief.key.clone(), left);
+        let key = (belief.key.clone(), left, time_ms);
         if let Some(known) = self.known.get(&key) {
             return known.clone();
         }
         let all: Vec<_> = belief.hypotheses.iter().collect();
-        let unchecked: Vec<_> = belief.unchecked.iter().collect();
-        let choice = best(&all, &unchecked, left).1.cloned();
+        let unchecked: Vec<_> = belief
+            .unchecked
+            .iter()
+            .map(|c| (c, content.check_ms(c)))
+            .collect();
+        let choice = best(&all, &unchecked, left, time_ms).1.cloned();
         self.known.insert(key, choice.clone());
         choice
     }
@@ -178,8 +182,9 @@ impl Planner {
 /// Nilai terbaik (bobot tebakan benar dikurangi biaya) dan pemeriksaan pertamanya.
 fn best<'a>(
     hypotheses: &[&Hypothesis],
-    unchecked: &[&'a String],
+    unchecked: &[(&'a String, u32)],
     left: usize,
+    time_ms: u32,
 ) -> (f64, Option<&'a String>) {
     let totals = totals(hypotheses);
     let sum: f64 = totals.values().sum();
@@ -187,15 +192,19 @@ fn best<'a>(
     if left == 0 || totals.len() <= 1 {
         return result;
     }
-    for check in unchecked {
+    for (check, cost_ms) in unchecked.iter().filter(|(_, cost)| *cost <= time_ms) {
         let mut outcomes: BTreeMap<Option<&String>, Vec<&Hypothesis>> = BTreeMap::new();
         for h in hypotheses {
             outcomes.entry(h.clues.get(*check)).or_default().push(h);
         }
-        let rest: Vec<_> = unchecked.iter().filter(|c| *c != check).copied().collect();
+        let rest: Vec<_> = unchecked
+            .iter()
+            .filter(|(c, _)| c != check)
+            .copied()
+            .collect();
         let value: f64 = outcomes
             .values()
-            .map(|group| best(group, &rest, left - 1).0)
+            .map(|group| best(group, &rest, left - 1, time_ms - cost_ms).0)
             .sum::<f64>()
             - CHECK_COST * sum;
         if value > result.0 + EPSILON {

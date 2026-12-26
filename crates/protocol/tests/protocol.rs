@@ -4,11 +4,14 @@ use sim::content::Content;
 use std::collections::HashMap;
 use std::time::Duration;
 
-/// Selalu tiga hantu yang sama, supaya tes aturan tidak bergantung pada undian malam.
+/// Selalu tiga hantu yang sama dan tanpa aturan stage, supaya tes aturan tidak bergantung pada undian malam.
 fn content() -> Content {
     let mut content = Content::builtin().unwrap();
     content.balance.night.ghost_sets =
         vec![["pocong", "genderuwo", "tuyul"].map(String::from).into()];
+    for stage in &mut content.stages {
+        stage.effects = Default::default();
+    }
     content.tonight(0)
 }
 
@@ -17,7 +20,7 @@ fn inspect(game: &mut Game, check: &str) {
         check: check.into(),
     })
     .unwrap();
-    for _ in 0..10 {
+    for _ in 0..15 {
         game.advance(Duration::from_secs(1));
     }
 }
@@ -51,26 +54,38 @@ fn snapshot_never_reveals_who_the_customer_is() {
     for seed in 0..2_000 {
         let mut game = Game::new(content.clone(), seed);
         let rumors = game.snapshot().rumors.join("+");
-        let checks = content.clone().tonight(seed).balance.night.available_checks;
+        let tonight = content.clone().tonight(seed);
+        // Angin diundi terpisah dari pembeli. Tesnya ada di crates/sim/tests/stage.rs.
+        if tonight.effects.gusts.is_some() {
+            continue;
+        }
+        let rumors = format!("{} {rumors}", tonight.stage(seed).id);
+        let checks: Vec<_> = tonight
+            .balance
+            .night
+            .available_checks
+            .iter()
+            .filter(|c| tonight.glimpse() != Some(c))
+            .collect();
         for customer in 0..content.balance.night.humans + content.balance.night.ghosts {
             // Selama berjalan pun tidak boleh ada yang berbeda.
             let mut walking = json_of(&game.snapshot());
-            for past in ["seed", "stage", "journal", "stats"] {
+            for past in ["seed", "journal", "stats"] {
                 walking.as_object_mut().unwrap().remove(past).unwrap();
             }
             let first = arriving
-                .entry(format!("{rumors} {customer}"))
+                .entry(format!("{rumors} {customer} {}", walking["findings"]))
                 .or_insert_with(|| walking.clone());
             assert_eq!(*first, walking, "seed {seed} pembeli {customer}");
             arrive(&mut game);
-            for done in 0..=5 {
+            for done in 0..=4 {
                 if done > 0 {
-                    inspect(&mut game, &checks[done - 1]);
+                    inspect(&mut game, checks[done - 1]);
                 }
                 let mut view = json_of(&game.snapshot());
                 let fields = view.as_object_mut().unwrap();
                 // Seed adalah masukan pemain. Sisanya akibat dari pembeli sebelumnya.
-                for past in ["seed", "stage", "journal", "stats"] {
+                for past in ["seed", "journal", "stats"] {
                     fields.remove(past).unwrap();
                 }
                 let key = format!("{rumors} {customer} {}", fields["findings"]);
@@ -85,8 +100,9 @@ fn snapshot_never_reveals_who_the_customer_is() {
         }
     }
     assert!(
-        seen.len() * 10 < compared,
-        "terlalu sedikit yang dibandingkan"
+        seen.len() * 4 < compared,
+        "terlalu sedikit yang dibandingkan: {} dari {compared}",
+        seen.len()
     );
 }
 
@@ -103,12 +119,12 @@ fn snapshot_has_only_the_expected_fields() {
     assert_eq!(
         fields,
         [
-            "checkTotalMs",
             "checks",
             "customerCount",
             "customerNumber",
             "findings",
             "journal",
+            "lamp",
             "patienceMs",
             "patienceTotalMs",
             "phase",
@@ -137,6 +153,7 @@ fn commands_use_the_agreed_json() {
                 check: "smell".into(),
             },
         ),
+        (r#"{"kind":"relight"}"#, Command::Relight),
         (r#"{"kind":"serve"}"#, Command::Serve),
         (r#"{"kind":"refuse"}"#, Command::Refuse),
         (
@@ -250,6 +267,59 @@ fn arrival_costs_no_patience_and_blocks_actions() {
         assert_eq!(game.snapshot().phase, Phase::Waiting);
         assert_eq!(game.snapshot().patience_ms, 55_000 - 500);
         game.act(Command::Refuse).unwrap();
+        game.act(Command::Continue).unwrap();
+    }
+}
+
+#[test]
+fn dark_lamp_blocks_only_checks_that_need_light() {
+    let mut content = Content::builtin().unwrap();
+    content.stages.retain(|s| s.id == "bambu");
+    let mut seen = 0;
+    for seed in 0..20 {
+        let mut game = Game::new(content.clone(), seed);
+        arrive(&mut game);
+        while !game.snapshot().lamp.unwrap().out && game.snapshot().patience_ms > 5_000 {
+            game.advance(Duration::from_millis(500));
+        }
+        let view = game.snapshot();
+        if !view.lamp.unwrap().out {
+            continue;
+        }
+        seen += 1;
+        assert!(view.lamp.unwrap().enabled);
+        for check in &view.checks {
+            let audible = ["smell", "voice", "story"].contains(&check.id.as_str());
+            assert_eq!(check.enabled, audible, "{}", check.id);
+        }
+        game.act(Command::Relight).unwrap();
+        assert_eq!(
+            game.snapshot().phase,
+            Phase::Relighting {
+                remaining_ms: 3_000
+            }
+        );
+        for _ in 0..3 {
+            game.advance(Duration::from_secs(1));
+        }
+        let view = game.snapshot();
+        assert!(!view.lamp.unwrap().out && view.checks.iter().all(|c| c.enabled));
+    }
+    assert!(seen > 3);
+}
+
+#[test]
+fn a_clue_seen_through_the_fog_is_known_before_the_customer_sits() {
+    let mut content = Content::builtin().unwrap();
+    content.stages.retain(|s| s.id == "kabut");
+    let mut game = Game::new(content, 5);
+    for _ in 0..3 {
+        let view = game.snapshot();
+        assert!(matches!(view.phase, Phase::Arriving { .. }));
+        assert_eq!(view.findings.len(), 1);
+        arrive(&mut game);
+        game.act(Command::Refuse).unwrap();
+        assert_eq!(game.snapshot().journal.last().unwrap().checks_done, 0);
         game.act(Command::Continue).unwrap();
     }
 }

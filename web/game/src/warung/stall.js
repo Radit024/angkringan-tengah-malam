@@ -590,7 +590,7 @@ export async function createStall(canvas, emit) {
   const twin = mirror.material.uniforms.uTwin;
   let atHome = false, homeward = 0, hovered = null, soundOn = true, lit = true, light = 1, haunt = null, visits = 0, steamUp = 0;
   const pointer = new THREE.Vector2(), sway = new THREE.Vector2(), spot = new THREE.Vector3();
-  let peer = 0, peerUntil = 0;
+  let peer = 0, peerUntil = 0, blownOut = false, flame = 1;
   const gaze = new THREE.Vector4(0, 0, 0, 0), wish = new THREE.Vector4(), from = new THREE.Vector3(), target = new THREE.Vector3();
 
   function seat(next, walk = !calm.matches) {
@@ -654,12 +654,13 @@ export async function createStall(canvas, emit) {
     boil.material.uniforms.uStrength.value = 2.1 * (1 + 2.2 * steamUp);
     guests.update(haunt?.at ?? last, looking !== null || calm.matches);
     clues.update(last, dt, looking);
-    stages.update(clock);
+    stages.update(clock, dt);
+    flame += ((blownOut ? 0 : 1) - flame) * Math.min(1, dt * (blownOut ? 7 : 3.2));
     twin.value += (twinGoal - twin.value) * Math.min(1, dt * 1.8);
     still += ((guests.still ? 1 : 0) - still) * Math.min(1, dt * 5);
     aim(dt);
     menu.update(homeward, light, hovered, soundOn, dt, calm.matches);
-    motion(clock, guests.guest, (0.05 + 0.95 * dim * dim * (3 - 2 * dim)) * (0.03 + 0.97 * light), wrong, still);
+    motion(clock, guests.guest, (0.05 + 0.95 * dim * dim * (3 - 2 * dim)) * (0.03 + 0.97 * light) * (0.07 + 0.93 * flame), wrong, still);
     renderer.render(scene, camera);
   }
 
@@ -741,7 +742,16 @@ export async function createStall(canvas, emit) {
 
   return {
     /** Mengganti tempat dan cuaca. */
-    stage: (id) => stages.set(id),
+    stage(id) {
+      stages.set(id);
+      blownOut = false;
+      flame = 1;
+    },
+    /** Angin memadamkan petromaks. Sisa cahayanya cukup untuk melihat sosok pembeli, tetapi bukan bayangannya. */
+    blow(out) {
+      blownOut = out;
+    },
+    queue: (on) => stages.queue(on),
     /** Masuk atau keluar dari layar pembuka. Keluar selalu menyalakan lampu dan mengosongkan bangku. */
     home(on) {
       if (atHome === on) return;

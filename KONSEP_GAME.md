@@ -209,7 +209,18 @@ Saat menambah hantu, aturan ini wajib tetap lolos tes otomatis.
 Tiap malam bertempat di salah satu dari lima stage, diundi dari seed: Jalan Sepi, Malam Hujan, Kabut Tebal, Dekat Makam, dan Kebun Bambu. Malam acak tidak pernah memakai stage yang sama dua kali berturut-turut.
 
 - Undian stage terpisah dari undian hantu, jadi tempat tidak membocorkan siapa yang datang.
-- Saat ini stage hanya mengubah pemandangan, cahaya luar, dan suara. Aturan khusus per stage belum diputuskan.
+- Tiap stage punya satu aturan khusus. Aturannya tertulis di kartu pembuka malam dan di Buku Utang.
+
+| Stage | Aturan |
+|---|---|
+| Jalan Sepi | Pembeli sabar 65 detik, tetapi bayaran tiap manusia berkurang Rp2.000 |
+| Malam Hujan | Memeriksa suara 15 detik, memeriksa langkah 5 detik |
+| Kabut Tebal | Satu petunjuk sudah terbaca saat pembeli mendekat, tetapi sabarnya 50 detik |
+| Dekat Makam | Tiga hantu dan lima manusia, bayaran tiap manusia bertambah Rp4.000 |
+| Kebun Bambu | Angin memadamkan petromaks untuk empat pembeli. Dalam gelap hanya bau, suara, dan cerita yang bisa diperiksa. Menyalakannya 3 detik |
+
+- Bot memastikan setiap stage, dengan setiap kelompok hantu, selalu bisa diselesaikan tanpa salah.
+- Angin diundi terpisah dari pembeli, dan sosok yang menunggu di kabut sama untuk semua orang. Keduanya tidak memberi petunjuk.
 - Meja, petromaks, dan tembok bayangan sama di semua stage, supaya petunjuk tetap terbaca.
 - Data di `content/stages.toml`, wujudnya di `web/game/src/warung/stages.js`.
 

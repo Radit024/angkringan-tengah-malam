@@ -2,6 +2,10 @@
 
 export type Check = { id: string, method: string, label: string, 
 /**
- * Bisa dipilih sekarang: belum dilakukan, waktunya cukup, dan bukan sedang menunggu.
+ * Lama pemeriksaan ini malam ini.
+ */
+durationMs: number, 
+/**
+ * Bisa dipilih sekarang: belum dilakukan, waktunya cukup, cukup terang, dan bukan sedang menunggu.
  */
 enabled: boolean, };

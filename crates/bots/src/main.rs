@@ -17,12 +17,21 @@ fn main() {
         std::process::exit(1);
     });
     println!("{nights} malam per cara bermain\n");
+    report(&content, nights);
+    for stage in &content.stages {
+        println!("\n{}: {}\n", stage.name, stage.rule);
+        let mut only = content.clone();
+        only.stages = vec![stage.clone()];
+        report(&only, nights / content.stages.len() as u64);
+    }
+}
+
+fn report(content: &Content, nights: u64) {
     println!(
         "| Cara bermain | Benar | Manusia dilayani | Hantu diusir | Hantu dilayani | Malam sempurna | Cek/pembeli | Uang | Nyali | Reputasi |"
     );
     println!("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
     let reports = std::thread::scope(|scope| {
-        let content = &content;
         Strategy::REPORT
             .map(|(name, strategy)| {
                 (

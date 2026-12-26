@@ -2,6 +2,7 @@
 import type { Check } from "./Check";
 import type { Finding } from "./Finding";
 import type { JournalEntry } from "./JournalEntry";
+import type { Lamp } from "./Lamp";
 import type { Phase } from "./Phase";
 import type { Stage } from "./Stage";
 import type { Stats } from "./Stats";
@@ -22,7 +23,11 @@ rumors: Array<string>,
 /**
  * Dimulai dari 1.
  */
-customerNumber: number, customerCount: number, phase: Phase, patienceMs: number, patienceTotalMs: number, checkTotalMs: number, checks: Array<Check>, findings: Array<Finding>, tools: Array<Tool>, stats: Stats, 
+customerNumber: number, customerCount: number, phase: Phase, patienceMs: number, patienceTotalMs: number, 
+/**
+ * Kosong jika petromaks tidak bisa padam malam ini.
+ */
+lamp: Lamp | null, checks: Array<Check>, findings: Array<Finding>, tools: Array<Tool>, stats: Stats, 
 /**
  * Satu catatan per pembeli yang sudah diputuskan, dari yang paling awal.
  */

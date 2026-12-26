@@ -83,9 +83,40 @@ fn act(session: &mut Session, action: Action) {
 }
 
 fn check(content: &Content, session: &mut Session, id: &str) {
+    if session.lamp_out() && content.needs_light(id) {
+        act(session, Action::Relight);
+        let ms = session.relight_ms().expect("malam ini berangin");
+        act(session, Action::Tick { ms });
+    }
     act(session, Action::Inspect { check: id.into() });
-    let ms = content.balance.night.check_seconds * 1000;
+    let ms = content.check_ms(id);
     act(session, Action::Tick { ms });
+}
+
+/// Memeriksa berurutan, melewati yang sudah terbaca dan yang tidak cukup waktunya.
+fn check_all<'a>(
+    content: &Content,
+    session: &mut Session,
+    ids: impl Iterator<Item = &'a str>,
+    count: usize,
+) {
+    for id in ids {
+        let known = session.findings().iter().any(|f| f.check == id);
+        if session.checks_done() < count && !known && content.check_ms(id) <= time_left(session) {
+            check(content, session, id);
+        }
+    }
+}
+
+/// Waktu untuk memeriksa. Di malam berangin, waktu menyalakan lampu disisihkan
+/// karena pemain tidak tahu apakah angin masih akan datang.
+fn time_left(session: &Session) -> u32 {
+    let reserve = if session.relit() {
+        None
+    } else {
+        session.relight_ms()
+    };
+    session.patience_ms().saturating_sub(reserve.unwrap_or(0))
 }
 
 fn choose(
@@ -115,19 +146,15 @@ fn choose(
         Strategy::RandomChecks(count) => {
             let mut checks = content.balance.night.available_checks.clone();
             rng.shuffle(&mut checks);
-            for id in checks.iter().take(count) {
-                check(content, session, id);
-            }
+            check_all(content, session, checks.iter().map(String::as_str), count);
             decide(content, session, Belief::new(content, session, false))
         }
         Strategy::SafeRoutine => {
             let available = &content.balance.night.available_checks;
             let routine = ROUTINE
-                .iter()
-                .filter(|id| available.iter().any(|c| c == *id));
-            for id in routine.take(3) {
-                check(content, session, id);
-            }
+                .into_iter()
+                .filter(|id| available.iter().any(|c| c == id));
+            check_all(content, session, routine, 3);
             if session.findings().iter().any(|f| f.clue.is_some()) {
                 Action::Refuse
             } else {
@@ -136,8 +163,8 @@ fn choose(
         }
         Strategy::Best { max_checks, counts } => loop {
             let belief = Belief::new(content, session, counts);
-            let left = max_checks - session.findings().len();
-            match planner.next_check(content, &belief, left) {
+            let left = max_checks - session.checks_done();
+            match planner.next_check(content, &belief, left, time_left(session)) {
                 Some(id) => check(content, session, &id),
                 None => break decide(content, session, belief),
             }

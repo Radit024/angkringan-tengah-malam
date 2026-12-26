@@ -3,7 +3,7 @@
 use crate::rng::Rng;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// Batas petunjuk yang boleh sama antara dua hantu.
@@ -51,6 +51,40 @@ pub struct Stage {
     pub id: String,
     pub name: String,
     pub intro: String,
+    /// Aturan khusus stage ini, ditulis untuk pemain.
+    pub rule: String,
+    #[serde(default)]
+    pub effects: StageEffects,
+}
+
+/// Yang berubah di satu stage. Yang kosong mengikuti `balance.toml`.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StageEffects {
+    pub patience_seconds: Option<u32>,
+    pub humans: Option<u32>,
+    pub ghosts: Option<u32>,
+    /// Ditambahkan ke bayaran tiap manusia.
+    #[serde(default)]
+    pub pay_bonus: i32,
+    /// Lama pemeriksaan tertentu.
+    #[serde(default)]
+    pub check_seconds: BTreeMap<String, u32>,
+    /// Pemeriksaan yang hasilnya langsung diketahui. Dipakai yang pertama tersedia malam itu.
+    #[serde(default)]
+    pub glimpse: Vec<String>,
+    pub gusts: Option<Gusts>,
+}
+
+/// Angin yang memadamkan petromaks, paling banyak sekali per pembeli.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gusts {
+    pub customers: u32,
+    pub after_seconds: [u32; 2],
+    pub relight_seconds: u32,
+    /// Pemeriksaan yang tidak bisa dimulai dalam gelap.
+    pub needs_light: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -131,6 +165,8 @@ pub struct Content {
     pub ghosts: Vec<Ghost>,
     pub stages: Vec<Stage>,
     pub balance: Balance,
+    /// Aturan stage yang sedang berlaku. Diisi oleh [`Content::tonight`].
+    pub effects: StageEffects,
 }
 
 /// Semua masalah yang ditemukan, supaya data bisa diperbaiki sekali jalan.
@@ -189,6 +225,7 @@ impl Content {
             ghosts: g.ghosts,
             stages: s.stages,
             balance,
+            effects: StageEffects::default(),
         };
         content.validate(&mut problems);
         if problems.is_empty() {
@@ -211,8 +248,13 @@ impl Content {
         &self.stages[Rng::stream(seed, "stage").index(self.stages.len())]
     }
 
-    /// Data untuk satu malam: hanya hantu yang diundi, dan pemeriksaan yang berguna untuk mereka.
+    /// Data untuk satu malam: aturan stage, hantu yang diundi, dan pemeriksaan yang berguna untuk mereka.
     pub fn tonight(mut self, seed: u64) -> Self {
+        self.effects = self.stage(seed).effects.clone();
+        let (night, effects) = (&mut self.balance.night, &self.effects);
+        night.patience_seconds = effects.patience_seconds.unwrap_or(night.patience_seconds);
+        night.humans = effects.humans.unwrap_or(night.humans);
+        night.ghosts = effects.ghosts.unwrap_or(night.ghosts);
         let sets = &self.balance.night.ghost_sets;
         if sets.is_empty() {
             return self;
@@ -238,7 +280,25 @@ impl Content {
             .iter()
             .rev()
             .find(|t| reputation >= t.min_reputation)
-            .map_or(0, |t| t.money)
+            .map_or(0, |t| (t.money + self.effects.pay_bonus).max(0))
+    }
+
+    /// Lama satu pemeriksaan malam ini.
+    pub fn check_ms(&self, check: &str) -> u32 {
+        let usual = self.balance.night.check_seconds;
+        self.effects.check_seconds.get(check).unwrap_or(&usual) * 1000
+    }
+
+    /// Pemeriksaan yang hasilnya sudah diketahui saat pembeli datang.
+    pub fn glimpse(&self) -> Option<&str> {
+        let available = &self.balance.night.available_checks;
+        let mut options = self.effects.glimpse.iter();
+        options.find(|c| available.contains(c)).map(String::as_str)
+    }
+
+    pub fn needs_light(&self, check: &str) -> bool {
+        let gusts = self.effects.gusts.as_ref();
+        gusts.is_some_and(|g| g.needs_light.iter().any(|c| c == check))
     }
 
     fn validate(&self, out: &mut Vec<String>) {
@@ -415,9 +475,10 @@ impl Content {
         for s in &self.stages {
             filled(
                 &format!("stages.toml: stage \"{}\"", s.id),
-                &[("name", &s.name), ("intro", &s.intro)],
+                &[("name", &s.name), ("intro", &s.intro), ("rule", &s.rule)],
                 out,
             );
+            self.validate_effects(s, out);
         }
         let night = &self.balance.night;
         for (i, set) in night.ghost_sets.iter().enumerate() {
@@ -429,6 +490,41 @@ impl Content {
             for id in set.iter().filter(|id| !night.active_ghosts.contains(id)) {
                 out.push(format!(
                     "{at} memakai \"{id}\" yang tidak ada di active_ghosts"
+                ));
+            }
+        }
+    }
+
+    fn validate_effects(&self, stage: &Stage, out: &mut Vec<String>) {
+        let at = format!("stages.toml: stage \"{}\"", stage.id);
+        let (e, night) = (&stage.effects, &self.balance.night);
+        let patience = e.patience_seconds.unwrap_or(night.patience_seconds);
+        let light = e.gusts.iter().flat_map(|g| &g.needs_light);
+        for id in e.check_seconds.keys().chain(&e.glimpse).chain(light) {
+            if !self.checks.iter().any(|c| &c.id == id) {
+                out.push(format!("{at} memakai pemeriksaan \"{id}\" yang tidak ada"));
+            }
+        }
+        if e.check_seconds.values().any(|s| *s == 0 || *s > patience) {
+            out.push(format!("{at}: check_seconds harus 1 sampai {patience}"));
+        }
+        if patience < night.check_seconds * MIN_GHOST_CLUES as u32 {
+            out.push(format!(
+                "{at}: patience_seconds tidak cukup untuk {MIN_GHOST_CLUES} pemeriksaan"
+            ));
+        }
+        let humans = e.humans.unwrap_or(night.humans);
+        if humans < night.humans_with_clue {
+            out.push(format!("{at}: humans kurang dari humans_with_clue"));
+        }
+        if let Some(g) = &e.gusts {
+            let [from, to] = g.after_seconds;
+            if g.customers > humans + e.ghosts.unwrap_or(night.ghosts) {
+                out.push(format!("{at}: gusts.customers melebihi jumlah pembeli"));
+            }
+            if g.relight_seconds == 0 || from > to || to + g.relight_seconds >= patience {
+                out.push(format!(
+                    "{at}: angin harus datang sebelum waktu untuk menyalakan lampu habis"
                 ));
             }
         }

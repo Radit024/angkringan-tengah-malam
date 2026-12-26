@@ -550,6 +550,13 @@ td {
   position: relative;
 }
 
+/* Malam berangin punya delapan tombol, jadi kelompok pertama diberi tempat lebih lebar. */
+@media (min-width: 1181px) {
+  #actions:has(#checks > :nth-child(8)) {
+    grid-template-columns: 9fr 2fr 3.2fr;
+  }
+}
+
 /* Lama pemeriksaan mengisi tombolnya dari kiri. */
 #actions button[data-running='true'] {
   border-style: solid;
@@ -859,6 +866,15 @@ button.linked:not(:disabled) {
 
 #intro::backdrop {
   background: #0b141d;
+}
+
+/* Aturan stage adalah hal terpenting di kartu ini, jadi ditulis lebih besar. */
+#intro-rule {
+  font-size: 1.2rem;
+}
+
+#book-rule {
+  padding-bottom: 0.6rem;
 }
 
 #intro-ghosts {

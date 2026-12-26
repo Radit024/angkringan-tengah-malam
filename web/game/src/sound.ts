@@ -299,6 +299,11 @@ export function createMix(context: BaseAudioContext) {
       for (let i = 0; i < 2; i++) puff(at + i * 0.13, 0.12, 0.4, filter('bandpass', 1500, 1.1, out), 0.03);
       puff(at + 0.27, 0.8, 0.5, filter('bandpass', 3000, 0.6, out), 0.12);
     },
+    // Embusan kencang yang memadamkan petromaks.
+    gust: (at) => {
+      puff(at, 1.7, 0.75, filter('lowpass', 620, 0.8, out), 0.45);
+      ring(at + 0.5, 300, 0.05, 0.25, out, 170);
+    },
     whistle: (at) => {
       puff(at, 1.8, 0.35, filter('bandpass', 4200, 0.8, out), 0.6);
       ring(at + 0.35, 1750, 1.3, 0.07, out, 1980);

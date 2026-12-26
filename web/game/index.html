@@ -124,6 +124,8 @@
     <dialog id="intro" class="page" aria-labelledby="intro-title">
       <h2 id="intro-title"></h2>
       <p id="intro-text"></p>
+      <h3>Aturan malam ini</h3>
+      <p id="intro-rule"></p>
       <h3>Yang dikabarkan berkeliaran</h3>
       <ul id="intro-ghosts"></ul>
       <button type="button" id="start-night" class="primary">Tunggu pembeli</button>
@@ -138,7 +140,8 @@
       <ul class="rules">
         <li>Klik titik terang di warung untuk memeriksa, atau pakai tombol angka di keyboard.</li>
         <li>Tempat, cuaca, dan tiga hantu yang mungkin datang berganti tiap malam.</li>
-        <li>Satu pemeriksaan memakan 10 detik. Kesabaran pembeli hanya 55 detik.</li>
+        <li>Biasanya satu pemeriksaan memakan 10 detik, dan pembeli sabar 55 detik.</li>
+        <li>Tiap tempat punya satu aturan sendiri. Bunyinya ada di kartu pembuka dan di Buku Utang.</li>
         <li>Satu keanehan bisa saja kebetulan. Dua yang cocok dengan Buku Utang adalah hantu.</li>
         <li>Layani manusia. Hantu diusir dengan alat yang tertulis di Buku Utang.</li>
         <li>Mengusir dengan alat yang salah merusak alat itu.</li>
@@ -146,6 +149,7 @@
       <h3>Tombol keyboard</h3>
       <dl class="keys">
         <div><dt>1 sampai 7</dt><dd>Memeriksa</dd></div>
+        <div><dt>P</dt><dd>Menyalakan petromaks yang padam</dd></div>
         <div><dt>L</dt><dd>Layani</dd></div>
         <div><dt>T</dt><dd>Tolak</dd></div>
         <div><dt>B</dt><dd>Buku Utang</dd></div>
@@ -164,6 +168,7 @@
         <button type="button" role="tab" id="tab-journal" aria-controls="page-journal" aria-selected="false" tabindex="-1">Jurnal pembeli</button>
       </div>
       <div id="page-ghosts" role="tabpanel" aria-labelledby="tab-ghosts">
+        <p id="book-rule" hidden></p>
         <p class="cross-hint">Coret yang menurut Anda tidak cocok. Coretan dihapus saat pembeli berganti.</p>
         <div class="guide"></div>
       </div>

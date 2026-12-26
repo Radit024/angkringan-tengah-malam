@@ -1,28 +1,56 @@
 # Tempat dan cuaca tiap malam. Diundi dari seed, terpisah dari hantunya,
 # supaya stage tidak pernah membocorkan siapa yang datang.
 # Wujudnya di web/game/src/warung/stages.js. Setiap id wajib punya wujud di sana.
+#
+# Tiap stage punya satu aturan. `rule` adalah kalimat yang dibaca pemain, jadi harus cocok
+# dengan angka di [stages.effects]. Yang tidak ditulis memakai angka di balance.toml.
+# Tes di crates/bots memastikan setiap stage selalu bisa diselesaikan tanpa salah.
 
 [[stages]]
 id = "jalan"
 name = "Jalan Sepi"
 intro = "Kabut tipis. Jalan sudah kosong sejak tadi."
+rule = "Pembeli tidak terburu-buru: mereka sabar 65 detik. Tetapi bayaran tiap manusia berkurang Rp2.000."
+[stages.effects]
+patience_seconds = 65
+pay_bonus = -2000
 
 [[stages]]
 id = "hujan"
 name = "Malam Hujan"
 intro = "Hujan belum reda. Orang berteduh ke warung."
+rule = "Hujan menelan suara: memeriksa suara butuh 15 detik. Jejak basah mudah dilihat: memeriksa langkah hanya 5 detik."
+[stages.effects]
+check_seconds = { voice = 15, steps = 5 }
 
 [[stages]]
 id = "kabut"
 name = "Kabut Tebal"
 intro = "Kabut turun. Pembeli baru terlihat setelah dekat."
+rule = "Satu petunjuk pembeli sudah terbaca saat ia mendekat dari kabut. Tetapi mereka hanya sabar 50 detik."
+[stages.effects]
+patience_seconds = 50
+# Pemeriksaan pertama yang berguna malam itu langsung diketahui.
+glimpse = ["steps", "shadow"]
 
 [[stages]]
 id = "makam"
 name = "Dekat Makam"
 intro = "Warung pindah ke seberang makam desa."
+rule = "Malam ini ada tiga hantu, bukan dua. Bayaran tiap manusia bertambah Rp4.000."
+[stages.effects]
+humans = 5
+ghosts = 3
+pay_bonus = 4000
 
 [[stages]]
 id = "bambu"
 name = "Kebun Bambu"
 intro = "Angin kencang. Bambu di seberang berderit."
+rule = "Angin bisa memadamkan petromaks. Dalam gelap hanya bau, suara, dan cerita yang bisa diperiksa. Menyalakannya lagi butuh 3 detik."
+[stages.effects.gusts]
+customers = 4
+# Detik kesabaran yang sudah terpakai saat angin datang, diundi di antara dua angka ini.
+after_seconds = [8, 30]
+relight_seconds = 3
+needs_light = ["shadow", "reflection", "steps", "salt", "money"]

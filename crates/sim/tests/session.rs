@@ -5,11 +5,14 @@ use sim::session::{Action, ActionError, Decision, Ending, Phase, Session, Stats}
 
 const SEED: u64 = 2026;
 
-/// Selalu tiga hantu yang sama, supaya tes aturan tidak bergantung pada undian malam.
+/// Selalu tiga hantu yang sama dan tanpa aturan stage, supaya tes aturan tidak bergantung pada undian malam.
 fn content() -> Content {
     let mut content = Content::builtin().unwrap();
     content.balance.night.ghost_sets =
         vec![["pocong", "genderuwo", "tuyul"].map(String::from).into()];
+    for stage in &mut content.stages {
+        stage.effects = Default::default();
+    }
     content.tonight(SEED)
 }
 

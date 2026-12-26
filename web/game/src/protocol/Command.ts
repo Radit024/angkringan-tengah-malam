@@ -3,4 +3,4 @@
 /**
  * Aksi pemain. Waktu tidak termasuk, karena dihitung di sisi Rust.
  */
-export type Command = { "kind": "inspect", check: string, } | { "kind": "serve" } | { "kind": "refuse" } | { "kind": "expel", tool: string, } | { "kind": "continue" };
+export type Command = { "kind": "inspect", check: string, } | { "kind": "relight" } | { "kind": "serve" } | { "kind": "refuse" } | { "kind": "expel", tool: string, } | { "kind": "continue" };

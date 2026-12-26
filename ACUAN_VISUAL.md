@@ -106,7 +106,7 @@ Semua ini baru tampil setelah pemain memeriksa. Cara datang, duduk, dan minum sa
 - **Layar pembuka** memakai warungnya sendiri tanpa panel. Judulnya cat tua di tembok, dan tiap menu adalah benda: Buku Utang, kertas cara bermain, dan radio untuk suara. Benda yang disorot terangkat, sedangkan kamera diam supaya tombol tidak lari dari kursor. Hanya **Buka warung** yang oranye. Tiap kali petromaks dipadamkan, satu sosok tampak makin dekat, lalu hilang saat terang. Sosok itu tidak berkaitan dengan pembeli malam itu.
 - **Titik di warung** bisa diklik untuk memeriksa. Letaknya sama untuk semua pembeli, dan setiap titik punya tombol yang sama di panel bawah.
 - **Kartu pembuka malam** menyebut stage dan tiga hantu yang dikabarkan datang. Jam baru berjalan setelah kartunya ditutup.
-- **Pintasan:** 1-7 memeriksa, L melayani, T menolak, B membuka buku, M mematikan suara. Alat usir sengaja tanpa pintasan, karena salah pakai merusaknya.
+- **Pintasan:** 1-7 memeriksa, L melayani, T menolak, P menyalakan petromaks yang padam, B membuka buku, M mematikan suara. Alat usir sengaja tanpa pintasan, karena salah pakai merusaknya.
 - **Dupa** menggambarkan kesabaran: batangnya memendek sampai pembeli pergi.
 - **Buku Utang** hanya menandai petunjuk yang sudah diperiksa pemain. Kesimpulan dan coretan tetap milik pemain.
 - **Gambar tangan** hanya ada di Buku Utang dan hasil keputusan. Panel lain memakai garis tipis dan pita kawung.

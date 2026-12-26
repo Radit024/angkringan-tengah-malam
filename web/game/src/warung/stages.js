@@ -282,6 +282,20 @@ export function createStages({ scene, add, plank, cyl, limb, dent, plain, dot, w
     });
   }
 
+  // Pembeli berikutnya menunggu di dalam kabut. Satu bentuk untuk semua orang, jadi tidak memberi petunjuk apa pun.
+  const waiting = { goal: 0, shown: 0, since: 0 };
+  const shroud = new THREE.MeshBasicMaterial({ color: 0x0f1c29, transparent: true, opacity: 0, fog: false });
+  {
+    const body = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.19, 0.3], [0.2, 0.75], [0.215, 1.05], [0.252, 1.3], [0.24, 1.38], [0.19, 1.44], [0.1, 1.48], [0.075, 1.51], [0.092, 1.56], [0.104, 1.62], [0.1, 1.7], [0.064, 1.76], [0, 1.78]].map(([r, y]) => new THREE.Vector2(r, y)), 48);
+    const figure = new THREE.Mesh(body, shroud);
+    figure.scale.z = 0.62;
+    figure.position.set(-1.72, 0, -5.4);
+    figure.renderOrder = 1;
+    figure.userData.live = true;
+    waiting.figure = figure;
+    groups.kabut.add(figure);
+  }
+
   function set(id) {
     const mood = MOODS[id];
     if (!mood) throw new Error(`stage ${id} belum punya wujud`);
@@ -299,9 +313,20 @@ export function createStages({ scene, add, plank, cyl, limb, dent, plain, dot, w
     groups: Object.values(groups),
     set,
     /** Untuk menyusun shader di awal: semua tampil sekali. */
-    reveal() { for (const g of Object.values(groups)) g.visible = true; },
-    update(t) {
+    reveal() { waiting.figure.visible = true; for (const g of Object.values(groups)) g.visible = true; },
+    /** Ada pembeli lain yang menunggu di kabut. Sosoknya hilang saat ia datang, lalu yang berikutnya muncul. */
+    queue(on) {
+      waiting.goal = on ? 1 : 0;
+      waiting.shown = 0;
+      waiting.since = null;
+    },
+    update(t, dt) {
       time.value = t;
+      waiting.since = (waiting.since ?? 0) + dt;
+      if (waiting.since > 6) waiting.shown += (waiting.goal - waiting.shown) * Math.min(1, dt * 0.6);
+      shroud.opacity = 0.5 * waiting.shown;
+      waiting.figure.visible = waiting.shown > 0.01;
+      waiting.figure.position.x = -1.72 + 0.015 * sin(t * 0.6);
       for (const { sprite, x, drift, pace } of drifting) sprite.position.x = x + drift * sin(t * pace + x);
       if (current !== 'bambu') return;
       // Embusan datang dan reda, tidak pernah berulang persis.

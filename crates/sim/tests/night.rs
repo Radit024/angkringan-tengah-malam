@@ -9,11 +9,14 @@ fn content() -> Content {
     Content::builtin().unwrap()
 }
 
-/// Malam dengan pocong, genderuwo, dan tuyul saja.
+/// Malam dengan pocong, genderuwo, dan tuyul saja, tanpa aturan stage.
 fn trio() -> Content {
     let mut content = content();
     content.balance.night.ghost_sets =
         vec![["pocong", "genderuwo", "tuyul"].map(String::from).into()];
+    for stage in &mut content.stages {
+        stage.effects = Default::default();
+    }
     content.tonight(0)
 }
 
@@ -143,6 +146,11 @@ fn stage_says_nothing_about_ghosts() {
         }
     }
     assert_eq!(seen.len(), 25);
+    // Dekat Makam memang punya tiga hantu, dan pemain diberi tahu. Yang dibandingkan jenisnya.
+    for ((stage, _), n) in &mut seen {
+        let effects = &all.stages.iter().find(|s| &s.id == stage).unwrap().effects;
+        *n = *n * 6 / effects.ghosts.unwrap_or(all.balance.night.ghosts) as i32;
+    }
     for id in &all.balance.night.active_ghosts {
         let counts: Vec<_> = seen
             .iter()

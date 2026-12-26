@@ -19,6 +19,7 @@ use ts_rs::TS;
 #[ts(export)]
 pub enum Command {
     Inspect { check: String },
+    Relight,
     Serve,
     Refuse,
     Expel { tool: String },
@@ -29,6 +30,7 @@ impl From<Command> for Action {
     fn from(command: Command) -> Self {
         match command {
             Command::Inspect { check } => Action::Inspect { check },
+            Command::Relight => Action::Relight,
             Command::Serve => Action::Serve,
             Command::Refuse => Action::Refuse,
             Command::Expel { tool } => Action::Expel { tool },
@@ -52,6 +54,9 @@ pub enum Phase {
     Waiting,
     Inspecting {
         check: String,
+        remaining_ms: u32,
+    },
+    Relighting {
         remaining_ms: u32,
     },
     ShowingFinding,
@@ -85,7 +90,9 @@ pub struct Check {
     pub id: String,
     pub method: String,
     pub label: String,
-    /// Bisa dipilih sekarang: belum dilakukan, waktunya cukup, dan bukan sedang menunggu.
+    /// Lama pemeriksaan ini malam ini.
+    pub duration_ms: u32,
+    /// Bisa dipilih sekarang: belum dilakukan, waktunya cukup, cukup terang, dan bukan sedang menunggu.
     pub enabled: bool,
 }
 
@@ -150,6 +157,18 @@ pub struct Stage {
     pub id: String,
     pub name: String,
     pub intro: String,
+    pub rule: String,
+}
+
+/// Petromaks di malam berangin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Lamp {
+    pub out: bool,
+    pub relight_ms: u32,
+    /// Bisa dinyalakan sekarang.
+    pub enabled: bool,
 }
 
 /// Seluruh keadaan yang boleh dilihat pemain saat ini.
@@ -168,7 +187,8 @@ pub struct Snapshot {
     pub phase: Phase,
     pub patience_ms: u32,
     pub patience_total_ms: u32,
-    pub check_total_ms: u32,
+    /// Kosong jika petromaks tidak bisa padam malam ini.
+    pub lamp: Option<Lamp>,
     pub checks: Vec<Check>,
     pub findings: Vec<Finding>,
     pub tools: Vec<Tool>,
@@ -240,13 +260,18 @@ impl Snapshot {
     pub fn of(session: &Session, arrival_ms: u32) -> Self {
         let content = session.content();
         let rules = &content.balance.night;
-        let check_total_ms = rules.check_seconds * 1000;
-        let can_check = arrival_ms == 0
+        let choosing = arrival_ms == 0
             && matches!(
                 session.phase(),
                 session::Phase::Waiting | session::Phase::ShowingFinding
-            )
-            && session.patience_ms() >= check_total_ms;
+            );
+        let dark = session.lamp_out();
+        let can_check = |id: &str| {
+            choosing
+                && session.patience_ms() >= content.check_ms(id)
+                && !(dark && content.needs_light(id))
+                && !session.findings().iter().any(|f| f.check == id)
+        };
 
         Self {
             seed: session.seed().to_string(),
@@ -254,6 +279,7 @@ impl Snapshot {
                 id: session.stage().id.clone(),
                 name: session.stage().name.clone(),
                 intro: session.stage().intro.clone(),
+                rule: session.stage().rule.clone(),
             },
             rumors: content
                 .ghosts
@@ -275,6 +301,9 @@ impl Snapshot {
                     check: check.clone(),
                     remaining_ms: *remaining_ms,
                 },
+                session::Phase::Relighting { remaining_ms } => Phase::Relighting {
+                    remaining_ms: *remaining_ms,
+                },
                 session::Phase::ShowingFinding => Phase::ShowingFinding,
                 session::Phase::ShowingOutcome => Phase::ShowingOutcome,
                 session::Phase::Finished(ending) => Phase::Finished {
@@ -286,7 +315,11 @@ impl Snapshot {
             },
             patience_ms: session.patience_ms(),
             patience_total_ms: rules.patience_seconds * 1000,
-            check_total_ms,
+            lamp: session.relight_ms().map(|relight_ms| Lamp {
+                out: dark,
+                relight_ms,
+                enabled: choosing && dark && session.patience_ms() >= relight_ms,
+            }),
             checks: content
                 .checks
                 .iter()
@@ -295,7 +328,8 @@ impl Snapshot {
                     id: c.id.clone(),
                     method: c.method.clone(),
                     label: c.label.clone(),
-                    enabled: can_check && !session.findings().iter().any(|f| f.check == c.id),
+                    duration_ms: content.check_ms(&c.id),
+                    enabled: can_check(&c.id),
                 })
                 .collect(),
             findings: session
